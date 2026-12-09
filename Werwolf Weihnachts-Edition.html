@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Werwolf Weihnachts-Edition</title>
+<meta name="claude:search" content="Werwolf-Spiel für Twitch-Streamer im Weihnachts-Design. Eine Seite mit Erzähler-Steuerung, Spieler-Ansicht und OBS-Overlays mit Tag-/Nacht-Animation und Kamera-Rahmen. Ähnlich wie Werwolf oder Mafia online.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#eef4fb;--fg:#1b2a41;--card:#fff;--ac:#c0392b;--ln:#cfd9e6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1626;--fg:#e8eef8;--card:#18233a;--ln:#2c3b5a}}
+:root[data-theme="dark"]{--bg:#0e1626;--fg:#e8eef8;--card:#18233a;--ln:#2c3b5a}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+.w{max-width:720px;margin:auto;padding:14px}.c{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:12px;margin:10px 0}
+button,select,textarea,input{font:inherit;padding:10px 12px;border-radius:8px;border:1px solid var(--ln);background:var(--card);color:var(--fg);margin:3px}
+button{cursor:pointer;background:var(--ac);color:#fff;border:0}button.g{background:#5b6b86}button.sel{outline:3px solid #f1c40f}
+textarea{width:100%;height:110px}h1,h2{margin:6px 0}.r{display:flex;flex-wrap:wrap;align-items:center}.d{opacity:.45;text-decoration:line-through}
+body.o{background:transparent;overflow:hidden;width:100vw;height:100vh}
+#st{width:1920px;height:1080px;position:absolute;left:0;top:0;transform-origin:0 0}
+.t{position:absolute;width:360px;height:200px;transition:left 1.2s ease,top 1.2s ease,opacity 1s;border:7px solid #8b5a2b;border-radius:10px;box-shadow:0 0 0 3px #5a3a1a}
+.t .p{position:absolute;left:50%;bottom:-24px;transform:translateX(-50%);background:#e0b66f;border:3px solid #8b5a2b;border-radius:8px;padding:3px 18px;font:700 26px system-ui;color:#3b2410;white-space:nowrap}
+.t .b{position:absolute;left:50%;top:-22px;transform:translateX(-50%);background:#e0b66f;border:2px solid #8b5a2b;border-radius:6px;padding:0 12px;font:700 15px system-ui;color:#3b2410;letter-spacing:1px}
+.t .x{position:absolute;inset:0;background:rgba(10,10,20,.6);display:none;align-items:center;justify-content:center;font-size:90px}.t.k .x{display:flex}
+#ti{position:absolute;left:560px;top:10px;width:800px;text-align:center;font:900 96px system-ui;color:#fff;text-shadow:0 4px 0 #c0392b,0 0 20px #0006}
+.sc{position:absolute;inset:0;transition:background 2s;overflow:hidden}.sc.day{background:linear-gradient(#9cc7ee,#e4f0fb 60%,#fff)}.sc.night{background:linear-gradient(#0b1230,#1f2f66 65%,#3a4a85)}
+.sc .sn{position:absolute;inset:-100% 0 0;background-image:radial-gradient(3px 3px at 20px 30px,#fff,transparent),radial-gradient(4px 4px at 90px 120px,#fff,transparent),radial-gradient(3px 3px at 160px 60px,#fff,transparent);background-size:200px 200px;animation:f 9s linear infinite}
+@keyframes f{to{transform:translateY(100%)}}.sc .mo{position:absolute;right:220px;top:60px;font-size:130px;transition:opacity 2s}.sc.day .mo.m,.sc.night .mo.s{opacity:0}
+.sc .tr{position:absolute;bottom:20px;font-size:260px}
+</style></head><body>
+<div id="app"></div>
+<script>
+const V=(location.hash.slice(1)||'spieler'),$=s=>document.querySelector(s),
+esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
+ROLES={Werwolf:'WERWOLF',Dorfbewohner:'DORF',Seher:'SEHER',Hexe:'HEXE',Jäger:'JÄGER'};
+let S={phase:'day',layout:'grid',round:0,narr:'Timhorus',players:[]},A={},db=null,me=null,sent='',pick=null,seen='';
+try{me=localStorage.getItem('me')}catch(e){}
+const root=$('#app'),alive=()=>S.players.map((p,i)=>({...p,i})).filter(p=>p.alive);
+const save=()=>db&&db.doc('game/s').set(S);
+const tally=k=>{const c={};Object.values(A).forEach(a=>{if(a[k]!=null&&a[k]!==false)c[a[k]]=(c[a[k]]||0)+1});const e=Object.entries(c).sort((a,b)=>b[1]-a[1]);return e.length?+e[0][0]:null};
+async function clear(){for(const k of Object.keys(A))await db.collection('actions').doc(k).delete().catch(()=>{});A={}}
+function draw(){V.startsWith('overlay')||V=='szene'?ov():V=='erzaehler'?nar():ply()}
+/* ---------- Overlay + Szene ---------- */
+function ov(){document.body.className='o';const n=S.players.length,st=$('#st')||(root.innerHTML='<div id="st"></div>',$('#st'));
+if(V=='szene'){st.innerHTML='<div class="sc '+S.phase+'"><div class="mo m">🌙</div><div class="mo s">☀️</div><div class="sn"></div><span class="tr" style="left:30px">🎄</span><span class="tr" style="right:30px">⛄</span></div>';return}
+if(!$('#ti')){st.innerHTML='<div id="ti">Werwolf</div>'}
+const col=[410,780,1150],row=[150,365,580],slots=[[0,0],[1,0],[2,0],[0,1],[2,1],[0,2],[1,2],[2,2]],side=S.layout=='sides',els=[];
+const all=[{narr:1,name:S.narr,role:'WEIHNACHTSMANN',alive:true,i:'n'},...S.players.map((p,i)=>({...p,i}))];
+all.forEach((p,j)=>{let id='t'+p.i,e=$('#'+id);if(!e){e=document.createElement('div');e.id=id;e.className='t';e.innerHTML='<span class="b"></span><span class="p"></span><span class="x">☠️</span>';st.appendChild(e)}
+let x,y;if(p.narr){x=side?780:col[1];y=side?820:row[1]}else{const k=p.i;if(side){x=k<4?20:1540;y=40+(k%4)*255}else{const s=slots[k]||[0,0];x=col[s[0]];y=row[s[1]]}}
+e.style.left=x+'px';e.style.top=y+'px';e.classList.toggle('k',!p.alive);
+const adm=V=='overlay-erzaehler',show=p.narr||adm||!p.alive;e.querySelector('.b').textContent=show?(p.role||''):'';e.querySelector('.b').style.display=show&&p.role?'block':'none';e.querySelector('.p').textContent=p.name});
+[...st.querySelectorAll('.t')].forEach(e=>{if(!all.some(p=>'t'+p.i==e.id))e.remove()});sc()}
+function sc(){const k=Math.min(innerWidth/1920,innerHeight/1080),s=$('#st');if(s)s.style.transform='scale('+k+')'}addEventListener('resize',sc);
+/* ---------- Erzähler ---------- */
+function nar(){const h=document.activeElement;if(h&&h.tagName=='TEXTAREA'||h&&h.tagName=='INPUT')return;
+const wv=tally('wolf'),lv=tally('lynch'),nm=i=>i==null?'–':esc(S.players[i].name);
+root.innerHTML=`<div class="w"><h2>🎅 Erzähler · Runde ${S.round} · ${S.phase=='night'?'🌙 Nacht':'☀️ Tag'}</h2>
+<div class="c"><b>Spieler</b> (ein Name pro Zeile, max. 8)<textarea id="nm">${S.players.map(p=>esc(p.name)).join('\n')}</textarea>
+<div class="r">Erzähler: <input id="na" value="${esc(S.narr)}" size="10"> Werwölfe <input id="cw" type="number" value="2" style="width:60px"> Seher <input id="cs" type="number" value="1" style="width:60px"> Hexe <input id="ch" type="number" value="1" style="width:60px"> Jäger <input id="cj" type="number" value="0" style="width:60px"></div>
+<button data-a="deal">Rollen verteilen</button></div>
+<div class="c r"><button data-a="night">🌙 Nacht</button><button data-a="day">☀️ Tag</button><button class="g" data-a="lay">Cams ${S.layout=='grid'?'→ an die Seite':'→ in die Mitte'}</button></div>
+<div class="c"><b>Spieler</b>${S.players.map((p,i)=>`<div class="r ${p.alive?'':'d'}">${esc(p.name)} – <b>${p.role}</b> <button class="g" data-a="tog" data-i="${i}">${p.alive?'töten':'beleben'}</button></div>`).join('')||'<p>Noch keine.</p>'}</div>
+<div class="c"><b>Nacht</b><br>Wölfe wählen: ${nm(wv)} · Hexe heilt: ${Object.values(A).some(a=>a.heal)?'ja':'nein'} · Gift: ${nm(tally('poison'))}<br>Seher schaut: ${nm(tally('see'))}<br><button data-a="en">Nacht auswerten</button></div>
+<div class="c"><b>Tag-Abstimmung</b><br>Meiste Stimmen: ${nm(lv)} (${Object.keys(A).filter(k=>A[k].lynch!=null).length} abgegeben)<br><button data-a="ed">Tag auswerten</button> <button class="g" data-a="clr">Stimmen löschen</button></div>
+<p>Links: <code>#erzaehler</code> <code>#spieler</code> <code>#overlay</code> <code>#overlay-erzaehler</code> <code>#szene</code></p></div>`}
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||!db)return;const a=b.dataset.a,i=+b.dataset.i;
+if(a=='deal'){const ns=$('#nm').value.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,8),n=ns.length,q=id=>+$('#'+id).value||0;
+let r=[];for(const [k,id] of [['Werwolf','cw'],['Seher','cs'],['Hexe','ch'],['Jäger','cj']])for(let j=0;j<q(id);j++)r.push(k);while(r.length<n)r.push('Dorfbewohner');r=r.slice(0,n).sort(()=>Math.random()-.5);
+S={...S,narr:$('#na').value||'Timhorus',round:1,phase:'night',layout:'sides',players:ns.map((name,j)=>({name,role:r[j],alive:true}))};await clear();save()}
+if(a=='night'){S.phase='night';S.layout='sides';save()}if(a=='day'){S.phase='day';S.layout='grid';save()}if(a=='lay'){S.layout=S.layout=='grid'?'sides':'grid';save()}
+if(a=='tog'){S.players[i].alive=!S.players[i].alive;save()}if(a=='clr')await clear();
+if(a=='en'){const v=tally('wolf'),p=tally('poison'),saved=Object.entries(A).some(([k,x])=>x.heal&&S.players[k]&&S.players[k].alive);
+if(v!=null&&!saved)S.players[v].alive=false;if(p!=null)S.players[p].alive=false;S.phase='day';S.layout='grid';await clear();save()}
+if(a=='ed'){const v=tally('lynch');if(v!=null)S.players[v].alive=false;S.phase='night';S.layout='sides';S.round++;await clear();save()}});
+/* ---------- Spieler ---------- */
+function ply(){const h=document.activeElement;if(h&&h.tagName=='SELECT'&&h.id=='me')return;
+let html='<div class="w"><h2>🎄 Werwolf</h2><div class="c">Ich bin: <select id="me"><option value="">– wählen –</option>'+S.players.map((p,i)=>`<option value="${i}" ${me==i?'selected':''}>${esc(p.name)}</option>`).join('')+'</select></div>';
+const p=me!==null&&me!==''?S.players[me]:null;
+if(p){const key=S.round+S.phase;if(seen!=key){seen=key;pick=null}
+html+=`<div class="c">Deine Rolle: <b>${p.role}</b> ${p.alive?'':'☠️ (ausgeschieden)'}<br>Phase: ${S.phase=='night'?'🌙 Nacht':'☀️ Tag'} · Runde ${S.round}</div>`;
+if(p.alive){let t=null,lab='';const opts=(f)=>alive().filter(f).map(o=>`<button class="g ${pick==o.i?'sel':''}" data-p="${o.i}">${esc(o.name)}</button>`).join('');
+if(S.phase=='day'){t='lynch';lab='Wen willst du verbannen?';html+=`<div class="c"><b>${lab}</b><div class="r">${opts(o=>o.i!=me)}</div>`}
+else if(p.role=='Werwolf'){t='wolf';html+=`<div class="c"><b>Wen fresst das Rudel?</b><div class="r">${opts(o=>o.role!='Werwolf')}</div>`}
+else if(p.role=='Seher'){t='see';html+=`<div class="c"><b>Wen willst du ansehen?</b><div class="r">${opts(o=>o.i!=me)}</div>`+(pick!=null&&sent==key+'see'?`<p>${esc(S.players[pick].name)} ist <b>${S.players[pick].role}</b></p>`:'')}
+else if(p.role=='Hexe'){t='poison';html+=`<div class="c"><b>Gift (optional)</b><div class="r">${opts(o=>o.i!=me)}</div><label><input type="checkbox" id="hl"> Opfer der Wölfe heilen</label><br>`}
+if(t)html+=`<button data-s="${t}">Bestätigen</button> ${sent==key+t?'✓ gesendet':''}</div>`;else html+='<div class="c">Du schläfst. 😴</div>'}}
+root.innerHTML=html+'</div>'}
+document.addEventListener('change',e=>{if(e.target.id=='me'){me=e.target.value;try{localStorage.setItem('me',me)}catch(x){}draw()}});
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||V!='spieler'||!db)return;
+if(b.dataset.p!=null){pick=+b.dataset.p;draw()}
+if(b.dataset.s){const t=b.dataset.s,d={};const hl=$('#hl');if(t=='poison'){d.poison=pick;d.heal=!!(hl&&hl.checked)}else{if(pick==null)return;d[t]=pick}
+await db.collection('actions').doc(String(me)).set(d);sent=S.round+S.phase+t;draw()}});
+/* ---------- Start ---------- */
+if(V.startsWith('overlay')||V=='szene')document.body.className='o';draw();
+(async()=>{try{const c=await claude.use('db');if(!c){root.innerHTML='<div class="w c">Datenbank nicht verfügbar. Bitte im Browser bei claude.ai anmelden.</div>';return}db=c;
+db.doc('game/s').onSnapshot(s=>{if(s.exists)S=s.data();draw()});
+if(V=='erzaehler')db.collection('actions').onSnapshot(q=>{A={};q.docs.forEach(d=>A[d.id]=d.data());draw()})}catch(e){}})();
+</script></body></html>
