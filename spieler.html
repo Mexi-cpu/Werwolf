@@ -1,0 +1,32 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><script src="config.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script><title>Werwolf – Spieler</title><style>*{box-sizing:border-box}body{font:18px system-ui,sans-serif;background:#0f1724;color:#eef;margin:0;padding:14px;max-width:1100px;margin:auto}button,select,input{padding:12px 14px;margin:4px;border:0;border-radius:10px;font-size:17px;min-height:46px}input,select{background:#e9eef7;color:#111}button{background:#2f6fd6;color:#fff}button.on{background:#d6a32f;color:#111}button:disabled{opacity:.4}.c{font-size:34px;letter-spacing:4px}.r{background:#1b2940;border-radius:12px;padding:10px;margin:8px 0}.d{opacity:.45}.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:4px}.l{font-size:13px;opacity:.7;word-break:break-all}.role{font-size:30px;font-weight:bold;color:#f0c14b;margin:6px 0}.i{font-size:15px;opacity:.85;margin-bottom:8px}#pl{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:0 10px}</style><h2>Werwolf</h2><div id=f><input id=nm placeholder='Dein Name'><input id=cd placeholder='Raumcode' size=7><button onclick=go()>Beitreten</button><div id=er></div></div><div id=g></div><script>firebase.initializeApp(FB);const db=firebase.database();
+let me,k,ref,S={},R={},sres;const $=id=>document.getElementById(id);
+const e=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const INFO={Dorfbewohner:'Du hast keine besondere Fähigkeit. Finde tagsüber die Werwölfe und stimme bei der Abstimmung mit ab.',Werwolf:'Nachts wählt ihr Werwölfe gemeinsam ein Opfer – ihr müsst euch auf dieselbe Person einigen. Tagsüber gibst du dich als Dorfbewohner aus.',Seher:'Jede Nacht darfst du eine Person wählen und erfährst ihre Rolle.',Hexe:'Du hast einen Heiltrank und einen Gifttrank, jeden nur ein Mal pro Spiel. Solange du den Heiltrank hast, siehst du das Opfer der Werwölfe.','Jäger':'Wenn du stirbst, darfst du sofort eine Person mit in den Tod nehmen.',Narr:'Du gewinnst allein, wenn das Dorf dich tagsüber rauswählt.'};
+$('nm').value=localStorage.wwn||'';$('cd').value=new URLSearchParams(location.search).get('code')||localStorage.wwc||'';
+function go(){me=$('nm').value.trim();const c=$('cd').value.trim().toUpperCase();if(!me||!c)return;k=me.replace(/[.$#\[\]\/]/g,'_');ref=db.ref('rooms/'+c);
+ref.child('ph').get().then(s=>{if(!s.exists()){$('er').textContent='Raum nicht gefunden';return}localStorage.wwn=me;localStorage.wwc=c;
+return ref.child('pl/'+k).get().then(p=>p.exists()||ref.child('pl/'+k).set({n:me,a:1,rv:0,t:Date.now()})).then(()=>{ref.on('value',s=>{S=s.val()||{};draw()});ref.child('roles/'+k).on('value',s=>{R=s.val()||{};draw()})})})}
+const W=(p,v)=>ref.child(p).set(v),KEY=n=>Object.keys(S.pl||{}).find(x=>S.pl[x].n==n);
+const vote=n=>W('votes/'+k,n),hunt=n=>W('huntT',n),poi=n=>W('night/witch/poison',((S.night||{}).witch||{}).poison==n?null:n),wolf=n=>W('acts/'+k,n);
+function see(n){W('night/seer',n);ref.child('roles/'+KEY(n)+'/r').get().then(s=>{sres=n+' ist '+s.val();draw()})}
+function draw(){const m=(S.pl||{})[k];if(!m)return;$('f').hidden=1;
+const P=S.ph,role=R.r,mt=R.m||[],n=S.night||{},wi=n.witch||{},pot=S.pot||{},st=S.step,acts=S.acts||{};if(!n.seer)sres=null;
+const al=Object.keys(S.pl).sort((a,b)=>S.pl[a].t-S.pl[b].t).filter(x=>S.pl[x].a);
+const btn=(nm,on,fn)=>'<button class="'+(on?'on':'')+'" data-n="'+e(nm)+'" onclick="'+fn+'(this.dataset.n)">'+e(nm)+'</button>';
+let h='<div><b>'+e(me)+'</b> · '+({lobby:'Warten auf Start',night:'Nacht',day:'Tag'})[P]+'</div><div class=role>'+e(role||'Noch keine Rolle')+'</div>';
+if(role)h+='<div class=i>'+e(INFO[role])+'</div>';
+if(mt.length)h+='<div class=i>Deine Mit-Werwölfe: '+mt.map(e).join(', ')+'</div>';
+if(S.news&&P=='day')h+='<div class=r>In der Nacht gestorben: <b>'+e(S.news)+'</b></div>';
+if(S.vote&&S.vote.out&&!S.vote.on)h+='<div class=r>Rausgewählt: <b>'+e(S.vote.out)+'</b></div>';
+if(S.hunt==k)h+='<div class=r><b>Du bist der Jäger – wen nimmst du mit?</b><div class=g>'+al.filter(x=>x!=k).map(x=>btn(S.pl[x].n,S.huntT==S.pl[x].n,'hunt')).join('')+'</div></div>';
+if(!m.a)h+='<p>Du bist ausgeschieden.</p>';
+else if(S.vote&&S.vote.on){const c=S.vote.c?S.vote.c.map(KEY).filter(x=>x&&S.pl[x].a):al,cur=(S.votes||{})[k];
+h+='<h3>'+((S.vote.r||1)>1?'Stichwahl – ':'')+'Abstimmung: wer soll rausfliegen?</h3><div class=g>'+c.map(x=>btn(S.pl[x].n,cur==S.pl[x].n,'vote')).join('')+'</div>'+(cur?'<p>Du hast gewählt: '+e(cur)+' (änderbar)</p>':'')}
+else if(P=='night'&&st=='wolf'&&role=='Werwolf'){const tk=[k,...al.filter(x=>x!=k&&mt.includes(S.pl[x].n))],v=tk.map(x=>acts[x]),ok=v.every(x=>x&&x==v[0]);
+h+='<h3>Wen fresst ihr?</h3><div class=g>'+al.filter(x=>x!=k&&!mt.includes(S.pl[x].n)).map(x=>btn(S.pl[x].n,acts[k]==S.pl[x].n,'wolf')).join('')+'</div><p>'+tk.map(x=>e(S.pl[x].n)+': <b>'+e(acts[x]||'–')+'</b>').join('<br>')+'</p><p>'+(ok?'✅ Ihr seid euch einig.':'Einigt euch auf dieselbe Person.')+'</p>'}
+else if(P=='night'&&st=='witch'&&role=='Hexe'){h+='<h3>Hexe</h3>'+(pot.h?(n.victim?'<p>Opfer der Werwölfe: <b>'+e(n.victim)+'</b></p><button class="'+(wi.heal?'on':'')+'" onclick="W(\'night/witch/heal\','+(wi.heal?'null':'true')+')">'+(wi.heal?'Heilung gewählt (antippen zum Abbrechen)':'Opfer heilen')+'</button>':'<p>Es gibt kein Opfer.</p>'):'<p>Heiltrank schon benutzt.</p>')+
+(pot.p?'<p>Gifttrank – wen vergiften?</p><div class=g>'+al.filter(x=>x!=k).map(x=>btn(S.pl[x].n,wi.poison==S.pl[x].n,'poi')).join('')+'</div>':'<p>Gifttrank schon benutzt.</p>')+'<button onclick="W(\'night/witch/done\',true)">'+(wi.done?'Fertig ✅':'Fertig / nichts tun')+'</button>'}
+else if(P=='night'&&st=='other'&&role=='Seher'){h+='<h3>Seher</h3>'+(n.seer?'<p><b>'+e(sres||n.seer)+'</b></p>':'<div class=g>'+al.filter(x=>x!=k).map(x=>btn(S.pl[x].n,0,'see')).join('')+'</div>')}
+else h+=P=='night'?'<p>Du schläfst.</p>':P=='day'?'<p>Diskussion – warte auf die Abstimmung.</p>':'<p>Warten auf den Start…</p>';
+$('g').innerHTML=h}
+</script>
