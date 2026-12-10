@@ -1,0 +1,54 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel=stylesheet href="style.css"><script src="config.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script><title>Werwolf – Erzähler</title><div class=w><div id=hd></div><div id=ui></div><h3 class=sh id=sh></h3><div id=pl class=pg></div></div><script>firebase.initializeApp(FB);const db=firebase.database();
+const RS=['Dorfbewohner','Werwolf','Seher','Hexe','Jäger','Narr'],CF={Werwolf:2,Seher:1,Hexe:1,'Jäger':0,Narr:0},IC={Dorfbewohner:'🏠',Werwolf:'🐺',Seher:'🔮',Hexe:'🧪','Jäger':'🏹',Narr:'🃏'};
+let S={},code,ref;const $=id=>document.getElementById(id),B=location.href.split('?')[0].replace(/[^\/]*$/,'');
+const e=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),av=n=>'<div class=av style="--c:hsl('+([...n].reduce((a,c)=>a+c.charCodeAt(0),0)*47%360)+' 55% 42%)">'+e((n||'?')[0]).toUpperCase()+'</div>';
+const rnd=()=>Math.random().toString(36).slice(2,7).toUpperCase();
+const K=()=>Object.keys(S.pl||{}).sort((a,b)=>S.pl[a].t-S.pl[b].t),al=()=>K().filter(k=>S.pl[k].a),rl=k=>S.roles&&S.roles[k]?S.roles[k].r:null,wv=()=>al().filter(k=>rl(k)=='Werwolf'),KN=n=>K().find(x=>S.pl[x].n==n);
+function cons(){const w=wv();if(!w.length)return null;const t=w.map(k=>(S.acts||{})[k]);return t.every(x=>x&&x==t[0])?t[0]:null}
+function openRoom(c){c=(c||'').trim().toUpperCase();if(!c)return;code=c;localStorage.ww=c;ref=db.ref('rooms/'+c);
+ref.child('ph').get().then(s=>s.exists()||ref.update({ph:'lobby',nar:'Timhorus',t:Date.now()})).then(()=>ref.on('value',s=>{S=s.val()||{};render()}))}
+function up(u){const c=JSON.parse(JSON.stringify(S));for(const p in u){const a=p.split('/');let o=c;a.slice(0,-1).forEach(k=>o=o[k]=o[k]||{});o[a[a.length-1]]=u[p]}
+const W=Object.keys(c.pl||{}).filter(k=>c.pl[k]&&c.roles&&c.roles[k]&&c.roles[k].r=='Werwolf');
+for(const k in c.pl){const p=c.pl[k];if(!p)continue;const r=c.roles&&c.roles[k]?c.roles[k].r:null;u['pl/'+k+'/pr']=(p.rv||!p.a||c.win)?(r||null):null;u['roles/'+k+'/m']=r=='Werwolf'?W.filter(x=>x!=k).map(x=>c.pl[x].n):null}
+ref.update(u)}
+function roles(){const k=K(),cf=Object.assign({},CF,S.cfg||{});let a=[];RS.slice(1).forEach(r=>{for(let i=0;i<cf[r];i++)a.push(r)});if(a.length>k.length)return alert('Mehr Rollen als Spieler');
+while(a.length<k.length)a.push('Dorfbewohner');a.sort(()=>Math.random()-.5);
+const u={win:null,acts:null,votes:null,vote:null,night:null,step:null,news:null,hunt:null,huntT:null,pot:{h:1,p:1}};k.forEach((x,i)=>{u['roles/'+x+'/r']=a[i];u['pl/'+x+'/a']=1;u['pl/'+x+'/rv']=0});up(u)}
+const ph=x=>up(x=='night'?{ph:x,step:null,night:null,acts:null,votes:null,vote:null,news:null}:x=='lobby'?{ph:x,win:null,step:null,votes:null,vote:null}:{ph:x,step:null,votes:null,vote:null});
+const win=w=>up({win:{w:w,t:Date.now()}}),cnt=(r,d)=>up({['cfg/'+r]:Math.max(0,Math.min(9,Object.assign({},CF,S.cfg||{})[r]+d))});
+function cp(f,b){navigator.clipboard.writeText(B+f+'.html?code='+code);b.textContent='Kopiert ✓';setTimeout(()=>b.textContent=b.dataset.t,1500)}
+function step(s){if(s=='witch'){const v=cons();if(wv().length&&!v)return alert('Die Werwölfe sind sich noch nicht einig');return up({step:s,'night/victim':v})}up({step:s})}
+function dawn(){const n=S.night||{},w=n.witch||{},d=[],u={ph:'day',step:null,acts:null,votes:null,vote:null};
+if(n.victim&&!w.heal)d.push(n.victim);else if(n.victim&&w.heal)u['pot/h']=0;
+if(w.poison){u['pot/p']=0;if(!d.includes(w.poison))d.push(w.poison)}
+u.news=d.join(', ')||'niemand';d.forEach(nm=>{const k=KN(nm);if(k){u['pl/'+k+'/a']=0;if(rl(k)=='Jäger')u.hunt=k}});up(u)}
+const startVote=()=>up({ph:'day',step:null,vote:{on:1,r:1},votes:null});
+function endVote(){const t={};Object.values(S.votes||{}).forEach(n=>t[n]=(t[n]||0)+1);const m=Math.max(0,...Object.values(t));if(!m)return alert('Noch keine Stimmen');
+const top=Object.keys(t).filter(n=>t[n]==m),r=(S.vote&&S.vote.r)||1;
+if(top.length>1)return up({votes:null,vote:{on:1,c:top,r:r+1}});
+const k=KN(top[0]),u={votes:null,vote:{on:0,out:top[0],r:r}};u['pl/'+k+'/a']=0;if(rl(k)=='Jäger')u.hunt=k;up(u)}
+function shoot(){const k=KN(S.huntT);if(!k)return alert('Der Jäger hat noch niemanden gewählt');const u={hunt:null,huntT:null};u['pl/'+k+'/a']=0;up(u)}
+const setRole=(i,r)=>up({['roles/'+K()[i]+'/r']:r}),tog=(i,f)=>{const k=K()[i];up({['pl/'+k+'/'+f]:S.pl[k][f]?0:1})},del=i=>{const k=K()[i];up({['pl/'+k]:null,['roles/'+k]:null})};
+function render(){const k=K();document.body.dataset.ph=S.ph||'lobby';
+if(!code){$('hd').innerHTML='<div class="card hero"><div class=big>🎙️</div><h1>Erzähler</h1><button onclick="openRoom(rnd())">Neuen Raum erstellen</button><p class=mut>oder bestehenden Raum öffnen</p><input id=rc placeholder="Code" value="'+(localStorage.ww||'')+'" style="text-transform:uppercase;text-align:center"><button class=sec onclick="openRoom($(\'rc\').value)">Öffnen</button></div>';return}
+const P=S.ph||'lobby',st=S.step,n=S.night||{},wi=n.witch||{},pot=S.pot||{},w=wv().length,a=al().length,cf=Object.assign({},CF,S.cfg||{}),sum=Object.values(cf).reduce((x,y)=>x+y,0),WT={Dorf:'Das Dorf gewinnt!',Werwölfe:'Die Werwölfe gewinnen!',Narr:'Der Narr gewinnt!'};
+$('hd').innerHTML='<div class=card><div class=top><div><div class=mut>Raum-Code</div><div class=code>'+code+'</div></div><div><span class="pill hot">'+({lobby:'🎲 Lobby',night:'🌙 Nacht',day:'☀️ Tag'})[P]+'</span><span class=pill>👥 '+k.length+'</span><span class=pill>🐺 '+w+' / 🏠 '+(a-w)+'</span></div></div><div>'+[['spieler','Spielerlink'],['overlay-spieler','Overlay Spieler'],['overlay-erzaehler','Overlay Erzähler']].map(([f,t])=>'<button class=sec data-t="'+t+'" onclick="cp(\''+f+'\',this)">'+t+'</button>').join('')+'</div><div>Erzählername <input value="'+e(S.nar)+'" onchange="up({nar:this.value})"></div></div>';
+let h='';
+if(S.win)h+='<div class="card winc"><div class=big>🏆</div><h2>'+(WT[S.win.w]||'Gewonnen!')+'</h2><p class=mut>Im Overlay sind jetzt alle Rollen sichtbar.</p><button class=gold onclick="ph(\'lobby\')">Neue Runde</button></div>';
+if(P=='lobby'){h+='<div class=card><h3>Rollen einstellen</h3>'+RS.slice(1).map(r=>'<div class=cnt data-r="'+r+'"><span style="font-size:26px">'+IC[r]+'</span><b>'+r+'</b><button class=sec onclick="cnt(\''+r+'\',-1)">−</button><span class=num>'+cf[r]+'</span><button class=sec onclick="cnt(\''+r+'\',1)">+</button></div>').join('')+'<div class=cnt><span style="font-size:26px">🏠</span><b>Dorfbewohner (Rest)</b><span class=num>'+Math.max(0,k.length-sum)+'</span></div><button onclick=roles()>🎲 Mischen &amp; zuweisen</button><button class=sec onclick="ph(\'night\')">🌙 Nacht starten</button></div>'}
+else{h+='<div class=card><h3>'+(P=='night'?'🌙 Nacht':'☀️ Tag')+'</h3>';
+if(P=='night'){h+='<div class=stepper>'+[['wolf','🐺 Werwölfe'],['witch','🧪 Hexe'],['other','🔮 Weitere Rollen']].map(([s,t])=>'<button class="'+(st==s?'on':'sec')+'" onclick="step(\''+s+'\')">'+t+'</button>').join('')+'<button class=gold onclick=dawn()>☀️ Tag starten</button></div>';
+if(st=='wolf')h+='<p>'+wv().map(x=>e(S.pl[x].n)+' → <b>'+e((S.acts||{})[x]||'–')+'</b>').join('<br>')+'</p><span class=pill>Opfer: '+e(cons()||'noch uneinig')+'</span>';
+if(st=='witch')h+='<p>Opfer: <b>'+e(n.victim||'keins')+'</b></p><span class=pill>Heiltrank '+(pot.h?'da':'weg')+'</span><span class=pill>Gifttrank '+(pot.p?'da':'weg')+'</span><p>Hexe: '+(wi.done?'✅ fertig':'überlegt …')+' · heilt: '+(wi.heal?'ja':'nein')+' · vergiftet: '+e(wi.poison||'–')+'</p>';
+if(st=='other')h+='<p>Seher schaut: <b>'+e(n.seer||'–')+'</b></p><p class=mut>Jäger und Narr haben keine Nachtaktion.</p>'}
+else h+='<button class=sec onclick="ph(\'night\')">🌙 Nacht starten</button>';
+h+='<div style="margin-top:6px"><button onclick=startVote()>🗳️ Abstimmung starten</button>'+(S.vote&&S.vote.on?'<button class=gold onclick=endVote()>Abstimmung beenden</button>':'')+'<button class=sec onclick="ph(\'lobby\')">Lobby</button></div></div>';
+if(S.news&&P=='day')h+='<div class=card>☠️ Nacht-Opfer: <b>'+e(S.news)+'</b></div>';
+if(S.vote&&S.vote.on){const t={};Object.values(S.votes||{}).forEach(v=>t[v]=(t[v]||0)+1);h+='<div class=card><h3>'+((S.vote.r||1)>1?'⚔️ Stichwahl: '+S.vote.c.map(e).join(' / '):'🗳️ Abstimmung läuft')+'</h3><span class=pill>'+Object.keys(S.votes||{}).length+' / '+a+' abgestimmt</span><br>'+Object.entries(t).sort((x,y)=>y[1]-x[1]).map(([q,c])=>'<div class=row>'+av(q)+'<b>'+e(q)+'</b><span class="pill hot">'+c+'</span></div>').join('')+'</div>'}
+if(S.vote&&S.vote.out&&!S.vote.on){const ok=KN(S.vote.out);h+='<div class=card>Rausgewählt: <b>'+e(S.vote.out)+'</b> ('+e(rl(ok))+')'+(rl(ok)=='Narr'?' – <b>Der Narr gewinnt!</b>':'')+'</div>'}
+if(S.hunt&&S.pl[S.hunt])h+='<div class=card>🏹 Jäger <b>'+e(S.pl[S.hunt].n)+'</b> zielt auf: <b>'+e(S.huntT||'…')+'</b><br><button class=dng onclick=shoot()>Schuss ausführen</button></div>';
+if(!S.win)h+='<div class=card><h3>🏆 Spiel beenden</h3><p class=mut>Wer hat gewonnen? Das Overlay zeigt eine Animation und alle Rollen.</p><button class=gold onclick="win(\'Dorf\')">Dorf</button><button class=gold onclick="win(\'Werwölfe\')">Werwölfe</button><button class=gold onclick="win(\'Narr\')">Narr</button></div>'}
+$('ui').innerHTML=h;$('sh').textContent='Spieler';
+$('pl').innerHTML=k.map((x,i)=>{const p=S.pl[x],r=rl(x)||'';return '<div class="card pc '+(p.a?'':'dead')+'" data-r="'+r+'">'+av(p.n)+'<div><b>'+e(p.n)+'</b><div class=mut>'+(r?IC[r]+' '+r:'keine Rolle')+' · '+(p.a?'lebt':'tot')+'</div></div><select onchange="setRole('+i+',this.value)"><option value="">Rolle wählen</option>'+RS.map(o=>'<option'+(o==r?' selected':'')+'>'+o+'</option>').join('')+'</select><div class=ra><button class=sec onclick="tog('+i+',\'a\')">'+(p.a?'💀 Töten':'❤️ Beleben')+'</button><button class=sec onclick="tog('+i+',\'rv\')">'+(p.rv?'🙈 Verbergen':'👁 Zeigen')+'</button><button class=sec onclick="del('+i+')">✖</button></div></div>'}).join('')}
+render();
+</script>
